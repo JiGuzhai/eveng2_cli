@@ -8,3 +8,5 @@ dist/
 
 scripts/
 
+scripts/cjk*.json
+

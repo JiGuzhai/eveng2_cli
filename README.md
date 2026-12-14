@@ -196,11 +196,46 @@ Timing is remarkably stable: p50 = 120 ms, p95 = 123 ms, spread of about 3 ms.
 - The data lives at `ev.jsonData.audioPcm` and is a PCM16LE byte stream.
 - Rate is roughly **18–20 Hz**.
 
+### Temple touch input
+
+`ImageContainerProperty` has **no `isEventCapture` field**, so image blocks cannot receive input. Only text and list containers can.
+
+To get touch events while displaying pixel art, add a text container with `isEventCapture: 1` as one of the four slots, for example:
+
+```
+┌─────────────┬─────────────┐
+│   image     │   image     │
+├─────────────┼─────────────┤
+│ text (evt)  │   image     │
+└─────────────┴─────────────┘
+```
+
+Events arrive as `ev.jsonData.eventType`, using `OsEventTypeList`:
+
+| Value | Gesture |
+|---|---|
+| 0 | click |
+| 1 | scroll up |
+| 2 | scroll down |
+| 3 | double click |
+| 9 / 10 | long press start / release |
+
+### Readable font sizes
+
+Measured on real hardware, both at night with brightness 1 on a black background:
+
+| Content | Scale | Glyph size | Chars per line |
+|---|---|---|---|
+| Latin (5×7 bitmap) | **5×** | 25×35 px | 19 |
+| CJK (16×16 bitmap) | **3×** | 48×48 px | 11 |
+
+Latin at 5× and CJK at 3× land at a similar perceived size. Below that, both are hard to read; above it, you lose lines faster than you gain legibility.
+
 ### What it can't do
 
 - **Video** — 24 fps needs 41 ms per frame; we have 3× that.
-- **Full-screen animation across four blocks** — 2 fps.
-- **Chinese text** — the bitmap font has no CJK glyphs. You would need to supply your own font data.
+- **Full-screen animation across four blocks** — 2 fps. Pushing changed pixels does not help: the dirty check compares whole blocks, and continuously animating content changes all of them.
+- **Chinese text out of the box** — `src/canvas.ts` only ships a 5×7 Latin bitmap. `scripts/extract-cjk.mjs` renders CJK glyphs from a system font into 16×16 bitmaps via headless Chrome, which you can convert into font data.
 
 ## Pitfalls
 
@@ -209,6 +244,9 @@ Timing is remarkably stable: p50 = 120 ms, p95 = 123 ms, spread of about 3 ms.
 3. **After restarting the relay, the plugin never receives new commands.** The plugin remembers its old `since` value while the server's `seq` restarts at zero. The relay now treats an out-of-range `since` (greater than the current `seq`) as `0`.
 4. **`pkill -f relay` over SSH kills your own session.** Find the PID by port and kill that instead.
 5. **PowerShell writes JSON with a BOM**, which `evenhub pack` cannot parse. Write with `UTF8Encoding($false)`.
+6. **Passing `containerTotalNum` to `rebuildPageContainer` can make it return `false`**, even when the arrays are correct. Omit the field and let the SDK derive the count.
+7. **`shutDownPageContainer` terminates the plugin.** It does not reset the page — the app stops and must be reopened. There is no way to recreate a page after it.
+8. **`onEvenHubEvent` accumulates listeners.** Each registration adds another handler and none are removed, so re-running setup code makes one gesture fire N times. Reload the page to clear them.
 
 ## Layout
 
