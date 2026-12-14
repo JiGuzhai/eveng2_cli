@@ -1,0 +1,38 @@
+{
+  "name": "g2-rt-kit",
+  "version": "0.1.0",
+  "description": "Real-time pixel control kit for Even Realities G2: block-level incremental rendering, live relay channel, and mirror preview.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./src/device.js",
+  "exports": {
+    ".": "./src/device.js",
+    "./canvas": "./src/canvas.js",
+    "./flush": "./src/flush.js",
+    "./relay": "./src/relay.js"
+  },
+  "files": [
+    "src",
+    "preview",
+    "relay.mjs",
+    "push.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "relay": "node relay.mjs 8088 ./preview",
+    "push": "node push.mjs"
+  },
+  "peerDependencies": {
+    "@evenrealities/even_hub_sdk": "^0.0.16"
+  },
+  "keywords": [
+    "even-realities",
+    "g2",
+    "smart-glasses",
+    "even-hub",
+    "pixel-rendering"
+  ],
+  "dependencies": {
+    "typescript": "^7.0.2"
+  }
+}

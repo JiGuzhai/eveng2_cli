@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>G2 镜像预览</title>
+    <style>
+      /*
+        职责只有一个:把「眼镜上应该出现什么」画出来。
+        面板之外的一切都是噪音,所以没有卡片、没有阴影、没有圆角。
+      */
+      :root {
+        --void: #0a0a0a;
+        --page: #141715;
+        --rule: #2b2f2c;
+        --dim: #b9c9a8;
+        --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: var(--page);
+        color: var(--dim);
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        padding: 20px 20px 0;
+        max-width: 1280px;
+        margin: 0 auto;
+      }
+
+      .head {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: baseline;
+        gap: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .head h1 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 400;
+        letter-spacing: 0.02em;
+        color: #d3ddd0;
+      }
+
+      .head .meta {
+        font-size: 11.5px;
+        color: #7c8a78;
+      }
+
+      .head .conn {
+        margin-left: auto;
+        font-size: 11.5px;
+        color: #7c8a78;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .head .conn[data-state="live"] {
+        color: #a8c68f;
+      }
+
+      .head .conn[data-state="down"] {
+        color: #c9705a;
+      }
+
+      .stage {
+        flex: 1 1 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 0;
+        min-height: 0;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: var(--void);
+        border-radius: 2px;
+        image-rendering: pixelated;
+      }
+
+      .blocks {
+        flex: 0 0 auto;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 1px;
+        background: var(--rule);
+        border-top: 1px solid var(--rule);
+        margin: 0 -20px;
+      }
+
+      .blk {
+        background: var(--page);
+        padding: 10px 14px;
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+
+      .blk .n {
+        color: #7c8a78;
+        min-width: 4ch;
+      }
+
+      .blk .s {
+        color: #7c8a78;
+      }
+
+      .blk[data-s="pushed"] .s {
+        color: #a8c68f;
+      }
+
+      .blk[data-s="skip"] .s {
+        color: #5a6657;
+      }
+
+      .blk[data-s="fail"] .s {
+        color: #c9705a;
+      }
+
+      @media (max-width: 760px) {
+        body {
+          padding: 14px 14px 0;
+        }
+        .blocks {
+          margin: 0 -14px;
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="head">
+      <h1>G2 镜像</h1>
+      <span class="meta">576×288 · 16 级灰度</span>
+      <span class="conn" id="conn" data-state="down">未连接</span>
+    </header>
+
+    <div class="stage">
+      <canvas id="screen" width="576" height="288"></canvas>
+    </div>
+
+    <div class="blocks" id="blocks">
+      <div class="blk" data-id="11"><span class="n">11</span><span class="s">—</span></div>
+      <div class="blk" data-id="12"><span class="n">12</span><span class="s">—</span></div>
+      <div class="blk" data-id="13"><span class="n">13</span><span class="s">—</span></div>
+      <div class="blk" data-id="14"><span class="n">14</span><span class="s">—</span></div>
+    </div>
+
+    <script type="module" src="./mirror.js"></script>
+  </body>
+</html>
