@@ -56,6 +56,42 @@ An optional second argument serves a static directory (for the mirror preview pa
 node relay.mjs 8088 ./preview
 ```
 
+### Securing the relay
+
+By default the relay is open: anyone who can reach the port can push frames to your glasses. Set `RT_TOKEN` to require a bearer token on every write:
+
+```bash
+RT_TOKEN=my-secret node relay.mjs 8088 ./preview
+```
+
+Then pass the same token to the CLI:
+
+```bash
+RT_TOKEN=my-secret node push.mjs image "HELLO" 6
+```
+
+Without the header, `/push` and `/reset` return `401`.
+
+> **Do not expose an unauthenticated relay to the public internet.** The poll endpoint is read-only, but `/push` writes to the page running on your phone.
+
+### `code` commands are disabled by default
+
+The `code` command sends a JavaScript string to the plugin and evaluates it on the device:
+
+```bash
+node push.mjs code "log('hello from the glasses')"
+```
+
+This is genuinely useful while iterating — you can try a drawing routine, poke the bridge, or inspect state without editing a file and reinstalling the plugin. It is also **remote code execution on the phone**, so it is off unless you explicitly ask for it:
+
+```bash
+node relay.mjs 8088 ./preview --allow-code
+```
+
+Even with `--allow-code` you should keep `RT_TOKEN` set. The two controls are independent: the flag decides whether `code` is permitted at all, the token decides who may push.
+
+If a plugin receives a `code` command it does not expect, reject it rather than evaluating. The reference poller in `src/relay.ts` only handles `text`, `image` and `model`; opt in to `code` yourself if you want it.
+
 ### 2. Connect the plugin to the relay
 
 Inside your Even Hub plugin:

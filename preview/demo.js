@@ -292,11 +292,93 @@ function demoSpectrum(t) {
   return c
 }
 
+/* ------------------------------------------------------------
+   数字雨(与 src/rain.ts 同一套算法)
+   ------------------------------------------------------------ */
+
+/** 拖尾每级亮度:头部最亮,往后衰减 */
+const TRAIL = [15, 13, 11, 9, 7, 5, 4, 3, 2, 1]
+
+/** 造一列雨 */
+function makeColumn(rows, initial) {
+  const len = 4 + Math.floor(Math.random() * 7)
+  return {
+    y: initial ? Math.random() * (rows + 10) - 10 : -Math.random() * 8 - 2,
+    speed: 6 + Math.random() * 12,
+    len,
+    chars: Array.from({ length: len }, () => (Math.random() < 0.5 ? '0' : '1')),
+    spark: 0,
+  }
+}
+
+const RAIN_SCALE = 1
+const RAIN_PAD = 4
+const rainCellW = 6 * RAIN_SCALE
+const rainCellH = 8 * RAIN_SCALE
+const rainCols = Math.max(1, Math.floor((W - RAIN_PAD * 2 + RAIN_SCALE) / rainCellW))
+const rainRows = Math.max(1, Math.floor((H - RAIN_PAD * 2 + RAIN_SCALE) / rainCellH))
+
+let rainColumns = Array.from({ length: rainCols }, () => makeColumn(rainRows, true))
+let rainLast = 0
+
+/** 5. 数字雨 */
+function demoRain(t) {
+  const c = new Canvas(W, H)
+  c.frame(1)
+
+  // 按真实时间推进,不依赖帧率
+  const dt = rainLast ? Math.min(0.1, (t - rainLast) / 1000) : 0.016
+  rainLast = t
+
+  for (let i = 0; i < rainColumns.length; i++) {
+    const col = rainColumns[i]
+    col.y += col.speed * dt
+
+    // 随机换字符,看起来像在滚动
+    if (Math.random() < 0.35) {
+      const k = Math.floor(Math.random() * col.chars.length)
+      col.chars[k] = Math.random() < 0.5 ? '0' : '1'
+    }
+    // 头部偶尔闪一下
+    if (Math.random() < 0.08) col.spark = 1
+    col.spark *= 0.85
+
+    // 整列落出屏幕后从顶部重来
+    if (col.y - col.len > rainRows) {
+      rainColumns[i] = makeColumn(rainRows, false)
+      continue
+    }
+
+    const headRow = Math.floor(col.y)
+    for (let k = 0; k < col.len; k++) {
+      const row = headRow - k
+      if (row < 0 || row >= rainRows) continue
+      let b = k === 0 ? 15 : TRAIL[Math.min(k, TRAIL.length - 1)]
+      if (k === 0 && col.spark > 0.3) b = 15
+      if (b <= 0) continue
+      const ch = col.chars[k % col.chars.length]
+      const x = RAIN_PAD + i * rainCellW
+      const y = RAIN_PAD + row * rainCellH
+      if (x + 5 * RAIN_SCALE > W || y + 7 * RAIN_SCALE > H) continue
+      c.glyph(ch, x, y, b, RAIN_SCALE)
+    }
+  }
+
+  return c
+}
+
 /* ============================================================
    切换与循环
    ============================================================ */
 
 const demos = [
+  {
+    id: 'rain',
+    name: '数字雨',
+    note: '01 字符流带拖尾。头部最亮，往后按 15→13→11→9→7→5 逐级衰减。真机 16 级灰度完整可用，拖尾才显得顺。',
+    draw: demoRain,
+    fps: 14,
+  },
   {
     id: 'type',
     name: '文字排版',

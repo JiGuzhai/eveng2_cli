@@ -28,8 +28,27 @@ import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { join, extname, resolve, normalize } from 'node:path'
 
-const PORT = Number(process.argv[2] ?? 8088)
-const STATIC_ROOT = process.argv[3] ? resolve(process.argv[3]) : null
+/**
+ * core 指令开关。默认关闭。
+ *
+ * `code` 让开发时能推任意 JS 到插件里执行,调参非常方便,但它就是一个远程代码
+ * 执行后门 —— 中继没有认证时,任何人 push 一段代码就能在手机上跑。
+ * 所以默认关,要单独用 `--allow-code` 打开。
+ */
+const ALLOW_CODE = process.argv.includes('--allow-code')
+
+/** 位置参数:去掉所有 --flag 之后剩下的 */
+const positional = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+const PORT = Number(positional[0] ?? 8088)
+const STATIC_ROOT = positional[1] ? resolve(positional[1]) : null
+
+/**
+ * 可选认证 token。设了之后,/push 和 /reset 必须带 `Authorization: Bearer <token>`。
+ * 从环境变量 READ_RT_TOKEN 读,没设就不校验(本地开发方便)。
+ *
+ * 为什么 /push 一定要能加认证:它能往插件里塞 code 指令,等于远程执行。
+ */
+const TOKEN = process.env.RT_TOKEN ?? ''
 
 /** 队列上限,防止长时间运行内存增长 */
 const MAX_QUEUE = 200
@@ -54,8 +73,15 @@ let mirrorFrame = null
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Cache-Control': 'no-store',
+}
+
+/** 校验请求是否带对的 token。没配 TOKEN 时一律放行。 */
+function checkAuth(req) {
+  if (!TOKEN) return true
+  const h = String(req.headers['authorization'] ?? '')
+  return h === `Bearer ${TOKEN}`
 }
 
 function sendJson(res, code, obj) {
@@ -111,6 +137,10 @@ const server = createServer((req, res) => {
 
   // ---- 推指令 ----
   if (req.method === 'POST' && url.pathname === '/push') {
+    if (!checkAuth(req)) {
+      sendJson(res, 401, { ok: false, error: 'unauthorized: missing or wrong token' })
+      return
+    }
     readBody(req, 4_000_000, (body) => {
       let parsed
       try {
@@ -124,6 +154,14 @@ const server = createServer((req, res) => {
       for (const c of cmds) {
         if (!c || typeof c !== 'object' || typeof c.kind !== 'string') {
           sendJson(res, 400, { ok: false, error: '每条指令必须有 kind 字段' })
+          return
+        }
+        // `code` 是远程代码执行,必须显式 --allow-code 才放行
+        if (c.kind === 'code' && !ALLOW_CODE) {
+          sendJson(res, 403, {
+            ok: false,
+            error: 'code commands are disabled. Restart the relay with --allow-code to enable.',
+          })
           return
         }
         seq++
@@ -230,6 +268,10 @@ const server = createServer((req, res) => {
 
   // ---- 清空 ----
   if (req.method === 'POST' && url.pathname === '/reset') {
+    if (!checkAuth(req)) {
+      sendJson(res, 401, { ok: false, error: 'unauthorized' })
+      return
+    }
     queue = []
     logs = []
     pollLog = []
@@ -301,5 +343,7 @@ async function serveStatic(res, filePath) {
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`eveng2_cli relay listening on http://0.0.0.0:${PORT}`)
   if (STATIC_ROOT) console.log(`  static files: ${STATIC_ROOT}`)
+  console.log(`  auth: ${TOKEN ? 'ON (Authorization: Bearer <RT_TOKEN>)' : 'OFF (set RT_TOKEN to enable)'}`)
+  console.log(`  code commands: ${ALLOW_CODE ? 'ENABLED (--allow-code)' : 'DISABLED (default)'}`)
   console.log(`  try: curl -X POST http://127.0.0.1:${PORT}/push -d '{"kind":"text","content":"HELLO"}'`)
 })

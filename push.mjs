@@ -126,10 +126,14 @@ function makeCanvas(w, h) {
   }
 }
 
+/** 认证头。中继设了 RT_TOKEN 时必须带。 */
+const TOKEN = process.env.RT_TOKEN ?? ''
+const authHeaders = TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}
+
 async function push(payload) {
   const r = await fetch(`${relay}/push`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
     body: JSON.stringify(payload),
   })
   const t = await r.text()
@@ -143,10 +147,12 @@ async function main() {
   用法:
     node push.mjs text "HELLO" [--relay URL]
     node push.mjs image "BIG" [scale=4] [--w 288] [--h 144] [--relay URL]
+    node push.mjs code "log('hi')" [--relay URL]    需要中继带 --allow-code
     node push.mjs status [--relay URL]
     node push.mjs reset  [--relay URL]
 
-  默认中继: http://127.0.0.1:8088 (可用环境变量 RT_RELAY 覆盖)`)
+  默认中继: http://127.0.0.1:8088 (可用环境变量 RT_RELAY 覆盖)
+  认证:     中继设了 RT_TOKEN 时,这里也要设同样的 RT_TOKEN`)
     process.exit(0)
   }
 
@@ -157,7 +163,7 @@ async function main() {
   }
 
   if (cmd === 'reset') {
-    const r = await fetch(`${relay}/reset`, { method: 'POST' })
+    const r = await fetch(`${relay}/reset`, { method: 'POST', headers: { ...authHeaders } })
     console.log(JSON.stringify(await r.json()))
     return
   }
@@ -193,6 +199,17 @@ async function main() {
     c.text(label, tx, ty, 1, scale)
 
     await push({ kind: 'image', data: c.toBase64(), w, h })
+    return
+  }
+
+  if (cmd === 'code') {
+    const code = args[0]
+    if (!code) {
+      console.error('code 需要一段 JS 字符串')
+      process.exit(1)
+    }
+    // 中继默认拒绝 code,必须用 --allow-code 启动才生效
+    await push({ kind: 'code', code })
     return
   }
 
