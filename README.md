@@ -1,44 +1,44 @@
 # G2 RT Kit
 
-Even Realities G2 的实时像素控制套件。让你在 576×288 单色屏上画任意内容，改一行代码不用重新打包。
+Real-time pixel control for Even Realities G2. Draw anything on the 576×288 monochrome display, and change a line of code without repackaging.
 
-内置三件事：
+Three things included:
 
-- **分块增量渲染** —— 只推变化的块。静止界面几乎零开销。
-- **实时通道** —— 手机上跑的插件从服务器拉指令，改内容不用重装。
-- **镜像预览** —— 浏览器里看到「眼镜上应该显示什么」，和真机对照。
+- **Block-level incremental rendering** — only flush the blocks that changed. A static screen costs almost nothing to re-push.
+- **Live channel** — the on-phone plugin pulls commands from a server, so content changes don't require reinstalling.
+- **Mirror preview** — see in a browser what the glasses *should* be displaying, and compare against the real device.
 
-## 为什么需要它
+## Why this exists
 
-官方 SDK 的文本容器**字号是固件写死的**，没有 fontSize / fontScale。想调大字号只有一条路：**用图像容器自己画像素**。
+The official SDK's text containers have a **hardcoded font size**. There is no `fontSize` or `fontScale`. If you need larger text, the only path is to **draw pixels yourself into an image container**.
 
-但图像容器有硬限制，且 SDK 文档和社区资料互相矛盾（很多是 G1 的数据）。这个套件把 G2 的真实边界实测出来了，见下方「实测数据」。
+Image containers have hard limits, and the SDK types, the community docs, and the real hardware disagree with each other — much of the community information is actually G1 data. This kit documents the real G2 limits, measured on hardware. See [Measured limits](#measured-limits).
 
-## 安装
+## Install
 
 ```bash
 npm install
 ```
 
-套件本身没有运行时依赖，`@evenrealities/even_hub_sdk` 只在 `src/device.ts` 里用到。
+The kit has no runtime dependencies. `@evenrealities/even_hub_sdk` is only imported by `src/device.ts`.
 
-## 快速开始
+## Quick start
 
-### 1. 起中继
+### 1. Start the relay
 
 ```bash
 node relay.mjs 8088
 ```
 
-可选第二个参数指定静态目录（放镜像预览页）：
+An optional second argument serves a static directory (for the mirror preview page):
 
 ```bash
 node relay.mjs 8088 ./preview
 ```
 
-### 2. 插件连中继
+### 2. Connect the plugin to the relay
 
-在你的 Even Hub 插件里：
+Inside your Even Hub plugin:
 
 ```ts
 import { G2Device, LAYOUT_2x2, SCREEN_W, SCREEN_H } from './src/device.js'
@@ -52,7 +52,7 @@ startRelayPoller({
   base: 'http://your-server:8088',
   onCommand: async (cmd) => {
     if (cmd.kind === 'image') {
-      // cmd.data 是 base64 的灰度字节
+      // cmd.data is base64-encoded grayscale bytes, one byte per pixel
       const bytes = Uint8Array.from(atob(cmd.data), (c) => c.charCodeAt(0))
       canvas.raw().set(bytes)
     } else if (cmd.kind === 'text') {
@@ -64,7 +64,7 @@ startRelayPoller({
 })
 ```
 
-### 3. 推内容
+### 3. Push content
 
 ```bash
 node push.mjs image "HELLO" 6
@@ -73,100 +73,100 @@ node push.mjs status
 node push.mjs reset
 ```
 
-### 4. 看镜像
+### 4. Open the mirror
 
-浏览器打开 `http://your-server:8088/`。
+Browse to `http://your-server:8088/`.
 
 ## API
 
 ### `G2Device`
 
-| 方法 | 说明 |
+| Method | Description |
 |---|---|
-| `G2Device.connect({ layout })` | 连接眼镜并建页。`layout` 默认 `LAYOUT_2x2` |
-| `flush(canvas, force?)` | 推整幅画布，只推变化的块 |
-| `showText(content, {brightness})` | 用文本容器显示（字号固定） |
-| `microphone(on)` | 开关麦克风 |
-| `onEvent(fn)` | 订阅事件（麦克风 PCM、按键） |
-| `invalidate()` | 清脏检查状态 |
-| `close()` | 释放眼镜页面 |
+| `G2Device.connect({ layout })` | Connect to the glasses and create the page. `layout` defaults to `LAYOUT_2x2`. |
+| `flush(canvas, force?)` | Push the full canvas, skipping unchanged blocks. |
+| `showText(content, { brightness })` | Display via a text container (fixed font size). |
+| `microphone(on)` | Enable or disable the glasses microphone. |
+| `onEvent(fn)` | Subscribe to events (microphone PCM, button presses). |
+| `invalidate()` | Clear dirty-tracking state. |
+| `close()` | Release the page on the glasses. |
 
-`flush()` 返回 `{ pushed, skipped, failed, ms }`。
+`flush()` returns `{ pushed, skipped, failed, ms }`.
 
-### 布局常量
+### Layout constants
 
 ```ts
-LAYOUT_2x2     // 4 块 288×144，铺满 576×288
-LAYOUT_SINGLE  // 1 块 288×144，占左上 1/4，帧率最高
+LAYOUT_2x2     // four 288×144 blocks, fills the full 576×288
+LAYOUT_SINGLE  // one 288×144 block in the top-left quarter, highest frame rate
 ```
 
 ### `Gray4Canvas`
 
-16 级灰度画布。`set` / `rect` / `glyph` / `text` / `measure` / `wrapText` / `flipAxes`。
+A 16-level grayscale canvas. Methods: `set`, `rect`, `glyph`, `text`, `measure`, `wrapText`, `flipAxes`.
 
-内置 5×7 点阵（ASCII）。**位序是 bit4=最左**，按 bit0 读会把 `E` 画成 `Ǝ`。
+A built-in 5×7 bitmap font covers ASCII. **Bit order is bit4 = leftmost pixel.** Reading from bit0 instead renders `E` as `Ǝ`; symmetric letters like `H` and `O` hide the mistake, which makes it hard to spot.
 
-## 实测数据
+## Measured limits
 
-以下全部在真机（G2，Android，2026-12）验证：
+Everything below was verified on real G2 hardware (Android, December 2026).
 
-### 图像容器
+### Image containers
 
-| 项 | 值 | 说明 |
+| Item | Value | Notes |
 |---|---|---|
-| 尺寸上限 | **288×144** | SDK 类型注释正确；社区文档的 200×100 是 G1 数据 |
-| 每页容器数 | 4 | 4 块正好铺满 576×288 |
-| 灰度 | **16 级完整** | 不压缩 |
-| 全黑块 | **无问题** | G1 时代会掉槽位，G2 不会 |
+| Max size | **288×144** | The SDK type comments are correct. The widely cited 200×100 figure is G1 data. |
+| Container count per page | 4 | Four blocks exactly fill 576×288. |
+| Grayscale | **16 full levels** | No compression. |
+| All-black block | **No problem** | Dropped the app slot on G1; G2 handles it fine. |
 
-`400×200` 实测返回 `false`。
+`400×200` returns `false`.
 
-### 性能
+### Performance
 
-| 场景 | 耗时 | 帧率 |
+| Scenario | Time | Frame rate |
 |---|---|---|
-| 单块 288×144 | **120ms** | 8.3 fps |
-| 四块 | **479ms** | 2.1 fps |
-| 静止界面重复 flush | **3ms** | 几乎零开销 |
-| 只改一块 | **117ms** | 8.5 fps |
+| One 288×144 block | **120 ms** | 8.3 fps |
+| Four blocks | **479 ms** | 2.1 fps |
+| Re-flush an unchanged screen | **3 ms** | effectively free |
+| One block changed | **117 ms** | 8.5 fps |
 
-**延迟是固定开销**：41KB 数据本身只要 20-30ms，剩下 ~90ms 是 SDK 编组 + WebView 跨进程 + BLE 往返。所以少推一块比优化单块收益大得多。
+**The cost is fixed overhead, not bandwidth.** The 41 KB payload itself only takes 20–30 ms; the remaining ~90 ms is SDK marshalling, the WebView-to-native hop, and the BLE round trip. That is why pushing one fewer block helps far more than optimizing a single block.
 
-实测 p50=120ms、p95=123ms，波动 3ms，非常稳定。
+Timing is remarkably stable: p50 = 120 ms, p95 = 123 ms, spread of about 3 ms.
 
-### 麦克风
+### Microphone
 
-- `audioControl(true)` 后 PCM 通过 `onEvenHubEvent` 推送
-- 数据在 `ev.jsonData.audioPcm`，是 PCM16LE 字节流
-- 约 **18-20 Hz**
+- After `audioControl(true)`, PCM arrives through `onEvenHubEvent`.
+- The data lives at `ev.jsonData.audioPcm` and is a PCM16LE byte stream.
+- Rate is roughly **18–20 Hz**.
 
-### 不能做的
+### What it can't do
 
-- **视频**：24fps 需要 41ms/帧，差 3 倍
-- **四块全屏动画**：2 fps
-- **中文**：点阵字库里没有汉字，需要自己做字库
+- **Video** — 24 fps needs 41 ms per frame; we have 3× that.
+- **Full-screen animation across four blocks** — 2 fps.
+- **Chinese text** — the bitmap font has no CJK glyphs. You would need to supply your own font data.
 
-## 踩过的坑
+## Pitfalls
 
-1. **`rebuildPageContainer` 首次调用返回 false** —— 页面还没创建时不能 rebuild，必须先 `createStartUpPageContainer`。
-2. **`updateImageRawData` 返回 `success` 才是真成功**，`imageSizeInvalid` 说明尺寸超了。
-3. **重启中继后插件永远收不到新指令** —— 插件记着旧的 `since`，服务重启后 seq 归零。中继现在把异常的 `since`（大于当前 seq）当成 0。
-4. **Bash 里 `pkill -f relay` 会杀掉自己的 SSH 会话** —— 按端口找 pid 再 kill。
-5. **PowerShell 写 JSON 会带 BOM** —— `evenhub pack` 解析不了，用 `UTF8Encoding($false)`。
+1. **`rebuildPageContainer` returns `false` the first time.** You cannot rebuild before a page exists. Call `createStartUpPageContainer` first.
+2. **Only `success` from `updateImageRawData` means it worked.** `imageSizeInvalid` means the dimensions are out of range.
+3. **After restarting the relay, the plugin never receives new commands.** The plugin remembers its old `since` value while the server's `seq` restarts at zero. The relay now treats an out-of-range `since` (greater than the current `seq`) as `0`.
+4. **`pkill -f relay` over SSH kills your own session.** Find the PID by port and kill that instead.
+5. **PowerShell writes JSON with a BOM**, which `evenhub pack` cannot parse. Write with `UTF8Encoding($false)`.
 
-## 目录
+## Layout
 
 ```
 src/
-  canvas.ts   16 级灰度画布 + 5×7 点阵
-  device.ts   G2 设备封装（create/rebuild/flush 脏检查）
-  flush.ts    分块算法（独立，不依赖 SDK）
-  relay.ts    中继客户端
-relay.mjs     中继服务器
-push.mjs      导控 CLI
-preview/      镜像预览页
+  canvas.ts   16-level grayscale canvas + 5×7 bitmap font
+  device.ts   G2 device wrapper (create/rebuild/flush with dirty tracking)
+  flush.ts    Block-splitting algorithm, standalone, no SDK dependency
+  relay.ts    Relay client
+relay.mjs     Relay server
+push.mjs      Control CLI
+preview/      Mirror preview page
 ```
 
-## 许可
+## License
 
 MIT
