@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * RT Kit 中继服务器。
+ * eveng2_cli 中继服务器。
  *
  * 一个几十 KB 的 HTTP 服务,让开发时改内容不用重新打包插件:
  *   电脑/脚本 推指令 → 服务器排队 → 手机插件轮询取走 → 更新眼镜
@@ -287,7 +287,7 @@ async function serveStatic(res, filePath) {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`RT Kit relay listening on http://0.0.0.0:${PORT}`)
+  console.log(`eveng2_cli relay listening on http://0.0.0.0:${PORT}`)
   if (STATIC_ROOT) console.log(`  static files: ${STATIC_ROOT}`)
   console.log(`  try: curl -X POST http://127.0.0.1:${PORT}/push -d '{"kind":"text","content":"HELLO"}'`)
 })

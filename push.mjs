@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * RT Kit 导控 CLI —— 在电脑上把画面推到眼镜。
+ * eveng2_cli 导控 CLI —— 在电脑上把画面推到眼镜。
  *
  * 用法:
  *   node push.mjs text "HELLO" [--relay URL]
@@ -139,7 +139,7 @@ async function push(payload) {
 
 async function main() {
   if (!cmd) {
-    console.log(`RT Kit push
+    console.log(`eveng2_cli push
   用法:
     node push.mjs text "HELLO" [--relay URL]
     node push.mjs image "BIG" [scale=4] [--w 288] [--h 144] [--relay URL]

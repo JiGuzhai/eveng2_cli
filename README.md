@@ -1,4 +1,4 @@
-# G2 RT Kit
+# eveng2_cli
 
 Real-time pixel control for Even Realities G2. Draw anything on the 576×288 monochrome display, and change a line of code without repackaging.
 
