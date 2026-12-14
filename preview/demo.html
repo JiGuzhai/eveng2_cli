@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>G2 RT Kit · 演示</title>
+    <style>
+      /*
+        这个页面的任务是证明渲染逻辑,不是宣传。
+        所以舞台之外的一切都退到最暗,绿光成为唯一的亮度来源。
+      */
+      :root {
+        --stage: #08090a;
+        --page: #111312;
+        --rule: #22261f;
+        --dim: #8a9684;
+        --ink: #cfd8c8;
+        --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--page);
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      body {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 28px 24px 48px;
+      }
+
+      header {
+        display: flex;
+        align-items: baseline;
+        gap: 14px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--rule);
+        flex-wrap: wrap;
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 400;
+        letter-spacing: 0.01em;
+        color: #e2eadc;
+      }
+
+      header p {
+        margin: 0;
+        font-size: 12px;
+        color: var(--dim);
+      }
+
+      /* 主区:左舞台,右数据 */
+      .main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 268px;
+        gap: 24px;
+        padding: 24px 0 0;
+        align-items: start;
+      }
+
+      @media (max-width: 900px) {
+        .main {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .stage {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .screen-frame {
+        background: var(--stage);
+        border-radius: 3px;
+        padding: 0;
+        display: block;
+      }
+
+      canvas#screen {
+        display: block;
+        width: 100%;
+        height: auto;
+        image-rendering: pixelated;
+      }
+
+      /* 块分界线:演示分块时才显示 */
+      .screen-frame[data-grid="on"] {
+        position: relative;
+      }
+
+      .screen-frame[data-grid="on"]::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background:
+          linear-gradient(to right, transparent calc(50% - 0.5px), #3a4436 calc(50% - 0.5px), #3a4436 calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+          linear-gradient(to bottom, transparent calc(50% - 0.5px), #3a4436 calc(50% - 0.5px), #3a4436 calc(50% + 0.5px), transparent calc(50% + 0.5px));
+      }
+
+      /* 切换 */
+      .tabs {
+        display: flex;
+        gap: 2px;
+        flex-wrap: wrap;
+      }
+
+      .tabs button {
+        font-family: inherit;
+        font-size: 12px;
+        color: var(--dim);
+        background: transparent;
+        border: 1px solid var(--rule);
+        border-radius: 2px;
+        padding: 6px 14px;
+        cursor: pointer;
+        transition: color 0.12s, border-color 0.12s;
+      }
+
+      .tabs button:hover {
+        color: var(--ink);
+        border-color: #3a4436;
+      }
+
+      .tabs button[aria-selected="true"] {
+        color: #d8e6cc;
+        border-color: #5d7154;
+        background: #171c15;
+      }
+
+      .tabs button:focus-visible {
+        outline: 1px solid #8fae7c;
+        outline-offset: 2px;
+      }
+
+      /* 右侧数据 */
+      .panel {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .panel section {
+        border-top: 1px solid var(--rule);
+        padding-top: 10px;
+      }
+
+      .panel h2 {
+        margin: 0 0 8px;
+        font-size: 11.5px;
+        font-weight: 400;
+        color: var(--dim);
+        letter-spacing: 0.03em;
+      }
+
+      /* 四块状态:方块本身表达有没有推 */
+      .blocks {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        max-width: 120px;
+      }
+
+      .blk {
+        aspect-ratio: 2 / 1;
+        border: 1px solid #2e362b;
+        border-radius: 1px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        color: #4a5445;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .blk[data-s="pushed"] {
+        background: #3d5233;
+        border-color: #5d7154;
+        color: #cfe0c2;
+      }
+
+      .blk[data-s="skip"] {
+        background: #14170f;
+        border-color: #2a3026;
+        color: #4a5445;
+      }
+
+      /* 指标 */
+      .metrics {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 16px;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .metrics dt {
+        color: var(--dim);
+      }
+
+      .metrics dd {
+        margin: 0;
+        color: var(--ink);
+      }
+
+      .metrics dd.hot {
+        color: #b6d49c;
+      }
+
+      .note {
+        font-size: 11.5px;
+        color: var(--dim);
+        margin: 0;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .tabs button {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>G2 RT Kit · 演示</h1>
+      <p>不用眼镜也能看。每帧都是真实的 576×288 渲染，4 块 288×144。</p>
+    </header>
+
+    <div class="main">
+      <div class="stage">
+        <div class="screen-frame" id="frame">
+          <canvas id="screen" width="576" height="288"></canvas>
+        </div>
+        <div class="tabs" id="tabs" role="tablist" aria-label="演示内容"></div>
+      </div>
+
+      <div class="panel">
+        <section>
+          <h2>这次推了什么</h2>
+          <div class="blocks" id="blocks">
+            <div class="blk" data-id="11" data-s="skip">11</div>
+            <div class="blk" data-id="12" data-s="skip">12</div>
+            <div class="blk" data-id="13" data-s="skip">13</div>
+            <div class="blk" data-id="14" data-s="skip">14</div>
+          </div>
+        </section>
+
+        <section>
+          <h2>实时数据</h2>
+          <dl class="metrics">
+            <dt>已推</dt>
+            <dd id="m-pushed" class="hot">—</dd>
+            <dt>跳过</dt>
+            <dd id="m-skipped">—</dd>
+            <dt>本次耗时</dt>
+            <dd id="m-ms">—</dd>
+            <dt>累计帧</dt>
+            <dd id="m-frames">—</dd>
+          </dl>
+        </section>
+
+        <section>
+          <h2>说明</h2>
+          <p class="note" id="note"></p>
+        </section>
+      </div>
+    </div>
+
+    <script type="module" src="./demo.js"></script>
+  </body>
+</html>

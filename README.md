@@ -8,6 +8,26 @@ Three things included:
 - **Live channel** — the on-phone plugin pulls commands from a server, so content changes don't require reinstalling.
 - **Mirror preview** — see in a browser what the glasses *should* be displaying, and compare against the real device.
 
+## Demo
+
+No glasses required. The relay serves the demo at its root:
+
+```bash
+node relay.mjs 8088 ./preview
+# open http://127.0.0.1:8088/demo.html
+```
+
+Four switchable demos render through the same 576×288 canvas pipeline as the hardware:
+
+- **Type scale** — the same bitmap font at 8×, 4×, and 2×, side by side.
+- **Block rendering** — only the bottom-right block changes; the four block indicators on the right show which blocks were actually pushed versus skipped.
+- **Audio spectrum** — mirrored around the center axis, the same layout as real microphone input.
+- **16-level grayscale** — one column per level with a drifting brightness wave.
+
+The right-hand panel reports live `pushed` / `skipped` / elapsed time / frame count for every flush, so the dirty-block optimization is visible rather than asserted.
+
+`http://127.0.0.1:8088/` serves the mirror preview instead — that page displays whatever a connected plugin last reported.
+
 ## Why this exists
 
 The official SDK's text containers have a **hardcoded font size**. There is no `fontSize` or `fontScale`. If you need larger text, the only path is to **draw pixels yourself into an image container**.
