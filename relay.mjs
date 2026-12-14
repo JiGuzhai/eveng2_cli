@@ -63,9 +63,21 @@ function sendJson(res, code, obj) {
   res.end(JSON.stringify(obj))
 }
 
-/** 取 since 之后的新指令(只给指令本体) */
+/**
+ * 取 since 之后的新指令。
+ *
+ * 只返回最新一条,并把更旧的丢掉 —— 这是「状态同步」语义而不是「消息队列」。
+ * 理由:插件每 0.6 秒才轮询一次,如果积压了 14 条指令,它会一条条慢慢执行,
+ * 眼镜上就会看到一堆过期的画面(实际踩过:清屏指令排在贪吃蛇后面,等了 8 秒才生效)。
+ * 这里只关心「现在应该显示什么」,中间过程没有意义。
+ */
 function takeSince(since) {
-  return queue.filter((x) => x.seq > since).map((x) => x.cmd)
+  const fresh = queue.filter((x) => x.seq > since)
+  if (fresh.length === 0) return []
+  const latest = fresh[fresh.length - 1]
+  // 丢弃所有更旧的,队列里只留最新那条(已取走也算消费)
+  queue = queue.filter((x) => x.seq > latest.seq)
+  return [latest.cmd]
 }
 
 /** 唤醒所有挂起的长轮询 */
